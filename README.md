@@ -32,7 +32,7 @@ the MySQL client/server protocol over `std/net`; applications do not need
 
 ## Requirements
 
-- Raven 3.0.0 or newer.
+- Raven 3.9.0 or newer.
 - A MySQL user configured with `mysql_native_password`.
 
 The Docker test environment in this repository configures an appropriate user
@@ -44,7 +44,7 @@ Add this to `rv.toml`:
 
 ```toml
 [dependencies]
-"github.com/martian56/raven-mysql" = "v0.3.1"
+"github.com/martian56/raven-mysql" = "v0.4.0"
 ```
 
 ## Quick start

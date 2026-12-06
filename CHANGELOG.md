@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 - 2026-12-06
+
+- Built and tested with Raven 3.9.0; requires Raven 3.9.0 or newer.
+
 ## 0.3.1 - 2026-11-22
 
 - Report a plain "the server did not answer as MySQL" error when the port runs something else, instead of a packet sequence mismatch.
