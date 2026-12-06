@@ -1,7 +1,18 @@
 import std.string
 from std.test import assert_eq_int, assert_eq_str, assert_msg
 from "./protocol" import byte, int2_le, int4_le, lenenc_string
-from "./lib" import bind_sql_params, bind_sql_params_no_backslash_escapes, Handshake, handshake_response, parse_auth_switch, parse_column, parse_handshake, parse_ok, parse_server_error, parse_text_row
+from "./lib" import (
+    bind_sql_params,
+    bind_sql_params_no_backslash_escapes,
+    Handshake,
+    handshake_response,
+    parse_auth_switch,
+    parse_column,
+    parse_handshake,
+    parse_ok,
+    parse_server_error,
+    parse_text_row,
+)
 
 fun handshake_fixture() -> str {
     let caps = 1 | 4 | 8 | 512 | 8192 | 32768 | 131072 | 524288
