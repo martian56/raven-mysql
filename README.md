@@ -44,7 +44,7 @@ Add this to `rv.toml`:
 
 ```toml
 [dependencies]
-"github.com/martian56/raven-mysql" = "v0.5.0"
+"github.com/martian56/raven-mysql" = "v0.6.0"
 ```
 
 ## Quick start
