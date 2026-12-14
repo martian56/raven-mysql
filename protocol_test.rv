@@ -66,12 +66,12 @@ fun test_length_encoded_null_and_string() {
     let encoded = lenenc_string("hello")
     let length = read_lenenc(encoded, 0)
     assert_eq_int(length.value, 5)
-    assert_eq_str(encoded.substring(length.next, length.next + length.value), "hello")
+    assert_eq_str(encoded.byte_slice(length.next, length.next + length.value), "hello")
 }
 
 fun test_packet_frame_contains_length_sequence_and_payload() {
     let framed = frame_packet("hello", 7)
     assert_eq_int(read_int3_le(framed, 0), 5)
     assert_eq_int(byte_at(framed, 3), 7)
-    assert_eq_str(framed.substring(4, framed.length()), "hello")
+    assert_eq_str(framed.byte_slice(4, framed.byte_len()), "hello")
 }

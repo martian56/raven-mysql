@@ -87,7 +87,7 @@ fun lenenc_int(n: int) -> str {
 }
 
 fun lenenc_string(value: str) -> str {
-    return lenenc_int(value.length()).concat(value)
+    return lenenc_int(value.byte_len()).concat(value)
 }
 
 fun read_lenenc(data: str, offset: int) -> LenEnc {
@@ -108,14 +108,14 @@ fun read_lenenc(data: str, offset: int) -> LenEnc {
 }
 
 fun frame_packet(payload: str, sequence: int) -> str {
-    return int3_le(payload.length()).concat(byte(sequence)).concat(payload)
+    return int3_le(payload.byte_len()).concat(byte(sequence)).concat(payload)
 }
 
 fun read_exact(stream: TcpStream, count: int) -> Result[str, Error] {
     var out = ""
-    while out.length() < count {
-        let part = stream.read(count - out.length())?
-        if part.length() == 0 {
+    while out.byte_len() < count {
+        let part = stream.read(count - out.byte_len())?
+        if part.byte_len() == 0 {
             return Err(error_kind("mysql", "connection closed while reading a packet"))
         }
         out = out.concat(part)
@@ -165,7 +165,7 @@ fun read_packet_from(stream: TcpStream, first_sequence: int) -> Result[Packet, E
             )
         }
         expected_sequence = (sequence + 1) & 255
-        if payload.length() + length > MAX_LOGICAL_PACKET {
+        if payload.byte_len() + length > MAX_LOGICAL_PACKET {
             return Err(error_kind("mysql", "logical packet exceeds the 256 MiB safety limit"))
         }
         if length > 0 {
@@ -182,8 +182,8 @@ fun read_packet(stream: TcpStream) -> Result[Packet, Error] {
 
 fun write_all(stream: TcpStream, data: str) -> Result[int, Error] {
     var written = 0
-    while written < data.length() {
-        let count = stream.write(data.substring(written, data.length()))?
+    while written < data.byte_len() {
+        let count = stream.write(data.byte_slice(written, data.byte_len()))?
         if count <= 0 {
             return Err(error_kind("mysql", "connection stopped accepting packet bytes"))
         }
@@ -197,13 +197,13 @@ fun write_all(stream: TcpStream, data: str) -> Result[int, Error] {
 fun write_packet(stream: TcpStream, payload: str, sequence: int) -> Result[int, Error] {
     var offset = 0
     var seq = sequence
-    while payload.length() - offset >= MAX_PACKET_PAYLOAD {
-        let chunk = payload.substring(offset, offset + MAX_PACKET_PAYLOAD)
+    while payload.byte_len() - offset >= MAX_PACKET_PAYLOAD {
+        let chunk = payload.byte_slice(offset, offset + MAX_PACKET_PAYLOAD)
         let _ = write_all(stream, frame_packet(chunk, seq))?
         seq = (seq + 1) & 255
         offset = offset + MAX_PACKET_PAYLOAD
     }
-    let tail = payload.substring(offset, payload.length())
+    let tail = payload.byte_slice(offset, payload.byte_len())
     let _ = write_all(stream, frame_packet(tail, seq))?
     return Ok((seq + 1) & 255)
 }
@@ -211,8 +211,8 @@ fun write_packet(stream: TcpStream, payload: str, sequence: int) -> Result[int, 
 fun xor_bytes(left: str, right: str) -> str {
     var out = ""
     var i = 0
-    let n = left.length()
-    while i < n and i < right.length() {
+    let n = left.byte_len()
+    while i < n and i < right.byte_len() {
         out = out.concat(byte(byte_at(left, i) ^ byte_at(right, i)))
         i = i + 1
     }
@@ -245,12 +245,12 @@ fun read_int4_be(data: str, offset: int) -> int {
 fun sha1(data: str) -> str {
     let padded: list[int] = []
     var i = 0
-    while i < data.length() {
+    while i < data.byte_len() {
         padded.push(byte_at(data, i))
         i = i + 1
     }
 
-    let bit_len = data.length() * 8
+    let bit_len = data.byte_len() * 8
     padded.push(128)
     while padded.len() % 64 != 56 {
         padded.push(0)
@@ -337,7 +337,7 @@ fun sha1(data: str) -> str {
 }
 
 fun native_password_token(password: str, scramble: str) -> str {
-    if password.length() == 0 {
+    if password.byte_len() == 0 {
         return ""
     }
     let stage1 = sha1(password)
@@ -351,10 +351,10 @@ fun hex(data: str) -> str {
     var chunk = ""
     var chunk_bytes = 0
     var i = 0
-    while i < data.length() {
+    while i < data.byte_len() {
         let value = byte_at(data, i)
-        chunk = chunk.concat(DIGITS.substring(value >> 4, (value >> 4) + 1))
-        chunk = chunk.concat(DIGITS.substring(value & 15, (value & 15) + 1))
+        chunk = chunk.concat(DIGITS.byte_slice(value >> 4, (value >> 4) + 1))
+        chunk = chunk.concat(DIGITS.byte_slice(value & 15, (value & 15) + 1))
         chunk_bytes = chunk_bytes + 1
         if chunk_bytes == 1024 {
             chunks.push(chunk)

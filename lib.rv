@@ -119,9 +119,9 @@ fun bind_sql_params_mode(
     var out = ""
     var i = 0
     var param_index = 0
-    while i < sql.length() {
+    while i < sql.byte_len() {
         let current = byte_at(sql, i)
-        let next = byte_at(sql, i + 1) if i + 1 < sql.length() else -1
+        let next = byte_at(sql, i + 1) if i + 1 < sql.byte_len() else -1
 
         if state == normal {
             if current == 63 {
@@ -147,7 +147,7 @@ fun bind_sql_params_mode(
                     state = backtick
                 } else if current == 35 {
                     state = line_comment
-                } else if current == 45 and next == 45 and i + 2 < sql.length() and is_sql_space(byte_at(sql, i + 2)) {
+                } else if current == 45 and next == 45 and i + 2 < sql.byte_len() and is_sql_space(byte_at(sql, i + 2)) {
                     out = out.concat(byte(next))
                     i = i + 1
                     state = line_comment
@@ -220,39 +220,39 @@ fun text_params(params: list[str]) -> list[Option[str]] {
 
 fun find_nul(data: str, start: int) -> int {
     var i = start
-    while i < data.length() {
+    while i < data.byte_len() {
         if byte_at(data, i) == 0 {
             return i
         }
         i = i + 1
     }
-    return data.length()
+    return data.byte_len()
 }
 
 fun strip_trailing_nul(data: str) -> str {
-    if data.length() > 0 and byte_at(data, data.length() - 1) == 0 {
-        return data.substring(0, data.length() - 1)
+    if data.byte_len() > 0 and byte_at(data, data.byte_len() - 1) == 0 {
+        return data.byte_slice(0, data.byte_len() - 1)
     }
     return data
 }
 
 fun parse_server_error(payload: str) -> Error {
-    if payload.length() < 3 {
+    if payload.byte_len() < 3 {
         return error_kind("mysql", "malformed error packet")
     }
     let code = read_int2_le(payload, 1)
     var state = "HY000"
     var message_offset = 3
-    if payload.length() >= 9 and byte_at(payload, 3) == 35 {
-        state = payload.substring(4, 9)
+    if payload.byte_len() >= 9 and byte_at(payload, 3) == 35 {
+        state = payload.byte_slice(4, 9)
         message_offset = 9
     }
-    let message = payload.substring(message_offset, payload.length())
+    let message = payload.byte_slice(message_offset, payload.byte_len())
     return error_kind("mysql", "ERROR ${code} (${state}): ${message}")
 }
 
 fun read_lenenc_checked(payload: str, offset: int) -> Result[LenEnc, Error] {
-    if offset < 0 or offset >= payload.length() {
+    if offset < 0 or offset >= payload.byte_len() {
         return Err(error_kind("mysql", "truncated length-encoded integer"))
     }
     let marker = byte_at(payload, offset)
@@ -264,7 +264,7 @@ fun read_lenenc_checked(payload: str, offset: int) -> Result[LenEnc, Error] {
     } else if marker >= 254 {
         required = 9
     }
-    if offset + required > payload.length() {
+    if offset + required > payload.byte_len() {
         return Err(error_kind("mysql", "truncated length-encoded integer"))
     }
     if marker == 255 {
@@ -274,22 +274,22 @@ fun read_lenenc_checked(payload: str, offset: int) -> Result[LenEnc, Error] {
 }
 
 fun lenenc_string_at(payload: str, offset: int) -> Result[str, Error] {
-    if offset >= payload.length() {
+    if offset >= payload.byte_len() {
         return Err(error_kind("mysql", "truncated length-encoded string"))
     }
     let length = read_lenenc_checked(payload, offset)?
-    if length.is_null or length.next + length.value > payload.length() {
+    if length.is_null or length.next + length.value > payload.byte_len() {
         return Err(error_kind("mysql", "malformed length-encoded string"))
     }
-    return Ok(payload.substring(length.next, length.next + length.value))
+    return Ok(payload.byte_slice(length.next, length.next + length.value))
 }
 
 fun skip_lenenc_string(payload: str, offset: int) -> Result[int, Error] {
-    if offset >= payload.length() {
+    if offset >= payload.byte_len() {
         return Err(error_kind("mysql", "truncated column definition"))
     }
     let length = read_lenenc_checked(payload, offset)?
-    if length.is_null or length.next + length.value > payload.length() {
+    if length.is_null or length.next + length.value > payload.byte_len() {
         return Err(error_kind("mysql", "malformed column definition"))
     }
     return Ok(length.next + length.value)
@@ -308,12 +308,12 @@ fun parse_column(payload: str) -> Result[Column, Error] {
     offset = skip_lenenc_string(payload, offset)?
     offset = skip_lenenc_string(payload, offset)?
 
-    if offset >= payload.length() {
+    if offset >= payload.byte_len() {
         return Err(error_kind("mysql", "truncated column definition metadata"))
     }
     let fixed = read_lenenc_checked(payload, offset)?
     offset = fixed.next
-    if fixed.value < 12 or offset + fixed.value > payload.length() {
+    if fixed.value < 12 or offset + fixed.value > payload.byte_len() {
         return Err(error_kind("mysql", "malformed column definition metadata"))
     }
     let charset = read_int2_le(payload, offset)
@@ -337,7 +337,7 @@ fun parse_text_row(payload: str, column_count: int) -> Result[Row, Error] {
     var offset = 0
     var i = 0
     while i < column_count {
-        if offset >= payload.length() {
+        if offset >= payload.byte_len() {
             return Err(error_kind("mysql", "truncated result row"))
         }
         let length = read_lenenc_checked(payload, offset)?
@@ -346,16 +346,16 @@ fun parse_text_row(payload: str, column_count: int) -> Result[Row, Error] {
             values.push("")
             nulls.push(true)
         } else {
-            if offset + length.value > payload.length() {
+            if offset + length.value > payload.byte_len() {
                 return Err(error_kind("mysql", "malformed result row"))
             }
-            values.push(payload.substring(offset, offset + length.value))
+            values.push(payload.byte_slice(offset, offset + length.value))
             nulls.push(false)
             offset = offset + length.value
         }
         i = i + 1
     }
-    if offset != payload.length() {
+    if offset != payload.byte_len() {
         return Err(error_kind("mysql", "result row has trailing data"))
     }
     return Ok(Row(values: values, nulls: nulls))
@@ -376,12 +376,12 @@ fun empty_result() -> QueryResult {
 }
 
 fun parse_ok(payload: str) -> Result[QueryResult, Error] {
-    if payload.length() == 0 or byte_at(payload, 0) != 0 {
+    if payload.byte_len() == 0 or byte_at(payload, 0) != 0 {
         return Err(error_kind("mysql", "malformed OK packet"))
     }
     let affected_value = read_lenenc_checked(payload, 1)?
     let insert_value = read_lenenc_checked(payload, affected_value.next)?
-    if insert_value.next + 4 > payload.length() {
+    if insert_value.next + 4 > payload.byte_len() {
         return Err(error_kind("mysql", "truncated OK packet"))
     }
     let result = empty_result()
@@ -392,11 +392,11 @@ fun parse_ok(payload: str) -> Result[QueryResult, Error] {
 }
 
 fun is_eof_packet(payload: str) -> bool {
-    return payload.length() > 0 and payload.length() < 9 and byte_at(payload, 0) == 254
+    return payload.byte_len() > 0 and payload.byte_len() < 9 and byte_at(payload, 0) == 254
 }
 
 fun eof_warnings(payload: str) -> int {
-    if payload.length() >= 5 {
+    if payload.byte_len() >= 5 {
         return read_int2_le(payload, 1)
     }
     return 0
@@ -405,7 +405,7 @@ fun eof_warnings(payload: str) -> int {
 fun read_query_response(stream: TcpStream, first_sequence: int) -> Result[QueryResult, Error] {
     let first = read_packet_from(stream, first_sequence)?
     var expected_sequence = (first.sequence + 1) & 255
-    if first.payload.length() == 0 {
+    if first.payload.byte_len() == 0 {
         return Err(error_kind("mysql", "empty query response"))
     }
     let marker = byte_at(first.payload, 0)
@@ -421,7 +421,7 @@ fun read_query_response(stream: TcpStream, first_sequence: int) -> Result[QueryR
         // the server's final response before returning the policy error.
         let next_sequence = write_packet(stream, "", expected_sequence)?
         let final_packet = read_packet_from(stream, next_sequence)?
-        if final_packet.payload.length() > 0 and byte_at(final_packet.payload, 0) == 255 {
+        if final_packet.payload.byte_len() > 0 and byte_at(final_packet.payload, 0) == 255 {
             let _ = parse_server_error(final_packet.payload)
         }
         return Err(error_kind("mysql", "LOCAL INFILE requests are not supported"))
@@ -436,7 +436,7 @@ fun read_query_response(stream: TcpStream, first_sequence: int) -> Result[QueryR
     while i < count_value.value {
         let packet = read_packet_from(stream, expected_sequence)?
         expected_sequence = (packet.sequence + 1) & 255
-        if packet.payload.length() > 0 and byte_at(packet.payload, 0) == 255 {
+        if packet.payload.byte_len() > 0 and byte_at(packet.payload, 0) == 255 {
             return Err(parse_server_error(packet.payload))
         }
         let column = parse_column(packet.payload)?
@@ -458,7 +458,7 @@ fun read_query_response(stream: TcpStream, first_sequence: int) -> Result[QueryR
         if is_eof_packet(packet.payload) {
             result.warnings = eof_warnings(packet.payload)
             done = true
-        } else if packet.payload.length() > 0 and byte_at(packet.payload, 0) == 255 {
+        } else if packet.payload.byte_len() > 0 and byte_at(packet.payload, 0) == 255 {
             return Err(parse_server_error(packet.payload))
         } else {
             result.rows.push(parse_text_row(packet.payload, count_value.value)?)
@@ -468,19 +468,19 @@ fun read_query_response(stream: TcpStream, first_sequence: int) -> Result[QueryR
 }
 
 fun parse_handshake(payload: str) -> Result[Handshake, Error] {
-    if payload.length() < 34 or byte_at(payload, 0) != 10 {
+    if payload.byte_len() < 34 or byte_at(payload, 0) != 10 {
         return Err(error_kind("mysql", "unsupported or malformed server handshake"))
     }
 
     let version_end = find_nul(payload, 1)
-    if version_end + 31 > payload.length() {
+    if version_end + 31 > payload.byte_len() {
         return Err(error_kind("mysql", "truncated server handshake"))
     }
 
-    let server_version = payload.substring(1, version_end)
+    let server_version = payload.byte_slice(1, version_end)
     let offset = version_end + 1
     let connection_id = read_int4_le(payload, offset)
-    let scramble_first = payload.substring(offset + 4, offset + 12)
+    let scramble_first = payload.byte_slice(offset + 4, offset + 12)
     let capability_low = read_int2_le(payload, offset + 13)
     let capability_high = read_int2_le(payload, offset + 18)
     let capabilities = capability_low | (capability_high << 16)
@@ -491,22 +491,22 @@ fun parse_handshake(payload: str) -> Result[Handshake, Error] {
     if second_length < 13 {
         second_length = 13
     }
-    if variable_offset + second_length > payload.length() {
-        second_length = payload.length() - variable_offset
+    if variable_offset + second_length > payload.byte_len() {
+        second_length = payload.byte_len() - variable_offset
     }
     let scramble_second = strip_trailing_nul(
-        payload.substring(variable_offset, variable_offset + second_length),
+        payload.byte_slice(variable_offset, variable_offset + second_length),
     )
     var scramble = scramble_first.concat(scramble_second)
-    if auth_length > 0 and scramble.length() >= auth_length {
-        scramble = scramble.substring(0, auth_length - 1)
+    if auth_length > 0 and scramble.byte_len() >= auth_length {
+        scramble = scramble.byte_slice(0, auth_length - 1)
     }
 
     let plugin_offset = variable_offset + second_length
     var plugin = "mysql_native_password"
-    if plugin_offset < payload.length() {
+    if plugin_offset < payload.byte_len() {
         let plugin_end = find_nul(payload, plugin_offset)
-        plugin = payload.substring(plugin_offset, plugin_end)
+        plugin = payload.byte_slice(plugin_offset, plugin_end)
     }
 
     return Ok(
@@ -522,7 +522,7 @@ fun parse_handshake(payload: str) -> Result[Handshake, Error] {
 
 fun client_capabilities(database: str) -> int {
     var caps = CLIENT_LONG_PASSWORD | CLIENT_LONG_FLAG | CLIENT_PROTOCOL_41 | CLIENT_TRANSACTIONS | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
-    if database.length() > 0 {
+    if database.byte_len() > 0 {
         caps = caps | CLIENT_CONNECT_WITH_DB
     }
     return caps
@@ -544,7 +544,7 @@ fun handshake_response(
             error_kind("mysql", "server does not support the required 4.1 protocol capabilities"),
         )
     }
-    if database.length() > 0 and handshake.capabilities & CLIENT_CONNECT_WITH_DB == 0 {
+    if database.byte_len() > 0 and handshake.capabilities & CLIENT_CONNECT_WITH_DB == 0 {
         return Err(error_kind("mysql", "server does not support selecting a database during handshake"))
     }
 
@@ -553,8 +553,8 @@ fun handshake_response(
     var response = int4_le(caps).concat(int4_le(16777216))
     response = response.concat(byte(UTF8MB4_GENERAL_CI)).concat(zeroes(23))
     response = response.concat(cstr(user))
-    response = response.concat(byte(token.length())).concat(token)
-    if database.length() > 0 {
+    response = response.concat(byte(token.byte_len())).concat(token)
+    if database.byte_len() > 0 {
         response = response.concat(cstr(database))
     }
     response = response.concat(cstr("mysql_native_password"))
@@ -562,24 +562,24 @@ fun handshake_response(
 }
 
 fun parse_auth_switch(packet_payload: str) -> Result[AuthSwitch, Error] {
-    if packet_payload.length() < 2 or byte_at(packet_payload, 0) != 254 {
+    if packet_payload.byte_len() < 2 or byte_at(packet_payload, 0) != 254 {
         return Err(error_kind("mysql", "malformed authentication switch request"))
     }
     let plugin_end = find_nul(packet_payload, 1)
-    if plugin_end >= packet_payload.length() {
+    if plugin_end >= packet_payload.byte_len() {
         return Err(error_kind("mysql", "malformed authentication switch request"))
     }
-    let plugin = packet_payload.substring(1, plugin_end)
-    if plugin.length() == 0 {
+    let plugin = packet_payload.byte_slice(1, plugin_end)
+    if plugin.byte_len() == 0 {
         return Err(error_kind("mysql", "authentication switch request has no plugin"))
     }
-    if plugin_end + 1 >= packet_payload.length() {
+    if plugin_end + 1 >= packet_payload.byte_len() {
         return Err(error_kind("mysql", "authentication switch request has no scramble"))
     }
     let scramble = strip_trailing_nul(
-        packet_payload.substring(plugin_end + 1, packet_payload.length()),
+        packet_payload.byte_slice(plugin_end + 1, packet_payload.byte_len()),
     )
-    if scramble.length() == 0 {
+    if scramble.byte_len() == 0 {
         return Err(error_kind("mysql", "authentication switch request has no scramble"))
     }
     return Ok(AuthSwitch(plugin: plugin, scramble: scramble))
@@ -591,7 +591,7 @@ fun finish_authentication(
     sequence: int,
     password: str,
 ) -> Result[bool, Error] {
-    if packet_payload.length() == 0 {
+    if packet_payload.byte_len() == 0 {
         return Err(error_kind("mysql", "empty authentication response"))
     }
     let marker = byte_at(packet_payload, 0)
@@ -612,10 +612,10 @@ fun finish_authentication(
             (sequence + 1) & 255,
         )?
         let final_packet = read_packet_from(stream, next_sequence)?
-        if final_packet.payload.length() > 0 and byte_at(final_packet.payload, 0) == 0 {
+        if final_packet.payload.byte_len() > 0 and byte_at(final_packet.payload, 0) == 0 {
             return Ok(true)
         }
-        if final_packet.payload.length() > 0 and byte_at(final_packet.payload, 0) == 255 {
+        if final_packet.payload.byte_len() > 0 and byte_at(final_packet.payload, 0) == 255 {
             return Err(parse_server_error(final_packet.payload))
         }
         return Err(error_kind("mysql", "unexpected response after authentication switch"))
@@ -684,7 +684,7 @@ fun read_simple_command_response(
     first_sequence: int,
 ) -> Result[bool, Error] {
     let packet = read_packet_from(stream, first_sequence)?
-    if packet.payload.length() == 0 {
+    if packet.payload.byte_len() == 0 {
         return Err(error_kind("mysql", "empty ${command_name} response"))
     }
     let marker = byte_at(packet.payload, 0)
