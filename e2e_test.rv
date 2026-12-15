@@ -1,6 +1,6 @@
 from std.env import get_env_or, has_env
 import std.string
-from std.test import assert_eq_int, assert_eq_str, assert_msg, assert_true
+from std.test import assert_eq_int, assert_eq_str, assert_msg, assert_true, skip
 from "./lib" import connect, Connection
 
 fun e2e_enabled() -> bool {
@@ -46,7 +46,7 @@ fun repeated_text(value: str, target_length: int) -> str {
 
 fun test_e2e_connect_and_server_metadata() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     assert_true(conn.server_version.length() > 0)
@@ -64,7 +64,7 @@ fun test_e2e_connect_and_server_metadata() {
 
 fun test_e2e_empty_password_authentication() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = must(
         connect(
@@ -81,7 +81,7 @@ fun test_e2e_empty_password_authentication() {
 
 fun test_e2e_wrong_password_returns_mysql_error() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     match connect(
         get_env_or("RAVEN_MYSQL_HOST", "127.0.0.1"),
@@ -103,7 +103,7 @@ fun test_e2e_wrong_password_returns_mysql_error() {
 
 fun test_e2e_unknown_database_returns_mysql_error() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     match connect(
         get_env_or("RAVEN_MYSQL_HOST", "127.0.0.1"),
@@ -127,7 +127,7 @@ fun test_e2e_unknown_database_returns_mysql_error() {
 
 fun test_e2e_ping_and_database_selection() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     assert_msg(must(conn.ping()), "initial COM_PING returned false")
@@ -151,7 +151,7 @@ fun test_e2e_ping_and_database_selection() {
 
 fun test_e2e_create_insert_and_select_rows() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("DROP TABLE IF EXISTS raven_mysql_basic"))
@@ -179,7 +179,7 @@ fun test_e2e_create_insert_and_select_rows() {
 
 fun test_e2e_parameters_cannot_change_sql_syntax() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("DROP TABLE IF EXISTS raven_mysql_params"))
@@ -201,7 +201,7 @@ fun test_e2e_parameters_cannot_change_sql_syntax() {
 
 fun test_e2e_null_and_empty_string_remain_distinct() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("DROP TABLE IF EXISTS raven_mysql_nulls"))
@@ -226,7 +226,7 @@ fun test_e2e_null_and_empty_string_remain_distinct() {
 
 fun test_e2e_connection_recovers_after_sql_error() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     match conn.query("SELECT * FROM raven_mysql_table_that_does_not_exist") {
@@ -243,7 +243,7 @@ fun test_e2e_connection_recovers_after_sql_error() {
 
 fun test_e2e_insert_id_and_affected_rows() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("DROP TABLE IF EXISTS raven_mysql_counts"))
@@ -266,7 +266,7 @@ fun test_e2e_insert_id_and_affected_rows() {
 
 fun test_e2e_transaction_rollback() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("DROP TABLE IF EXISTS raven_mysql_rollback"))
@@ -283,7 +283,7 @@ fun test_e2e_transaction_rollback() {
 
 fun test_e2e_transaction_commit() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("DROP TABLE IF EXISTS raven_mysql_commit"))
@@ -298,7 +298,7 @@ fun test_e2e_transaction_commit() {
 
 fun test_e2e_column_metadata_and_empty_result_set() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("DROP TABLE IF EXISTS raven_mysql_metadata"))
@@ -323,7 +323,7 @@ fun test_e2e_column_metadata_and_empty_result_set() {
 
 fun test_e2e_scalar_types_are_returned_as_text() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let result = must(
@@ -340,7 +340,7 @@ fun test_e2e_scalar_types_are_returned_as_text() {
 
 fun test_e2e_unicode_and_control_bytes_round_trip() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("DROP TABLE IF EXISTS raven_mysql_bytes"))
@@ -360,7 +360,7 @@ fun test_e2e_unicode_and_control_bytes_round_trip() {
 
 fun test_e2e_large_parameter_and_result_round_trip() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("DROP TABLE IF EXISTS raven_mysql_large"))
@@ -376,7 +376,7 @@ fun test_e2e_large_parameter_and_result_round_trip() {
 
 fun test_e2e_many_rows_preserve_order_and_boundaries() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("DROP TABLE IF EXISTS raven_mysql_many"))
@@ -406,7 +406,7 @@ fun test_e2e_many_rows_preserve_order_and_boundaries() {
 
 fun test_e2e_separate_connections_observe_committed_writes() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let writer = open_test_db()
     let reader = open_test_db()
@@ -424,7 +424,7 @@ fun test_e2e_separate_connections_observe_committed_writes() {
 
 fun test_e2e_bound_values_ignore_session_escape_mode() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("DROP TABLE IF EXISTS raven_mysql_sql_mode"))
@@ -442,7 +442,7 @@ fun test_e2e_bound_values_ignore_session_escape_mode() {
 
 fun test_e2e_no_backslash_escape_sql_source_is_scanned_correctly() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let _ = must(conn.execute("SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES'"))
@@ -460,7 +460,7 @@ fun test_e2e_no_backslash_escape_sql_source_is_scanned_correctly() {
 
 fun test_e2e_server_warning_count_is_reported() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let result = must(conn.query("SELECT CAST('not-a-number' AS UNSIGNED) AS coerced"))
@@ -471,7 +471,7 @@ fun test_e2e_server_warning_count_is_reported() {
 
 fun test_e2e_multi_packet_query_and_result() {
     if not e2e_enabled() {
-        return
+        skip("set RAVEN_MYSQL_E2E=1 to run against a MySQL server")
     }
     let conn = open_test_db()
     let large_result = must(conn.query("SELECT REPEAT('z', 17000000) AS payload"))
