@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 - 2026-12-16
+
+- Built and tested with Raven 3.15.0. No code changes were needed.
+
 ## 0.8.0 - 2026-12-16
 
 - Built and tested with Raven 3.14.0. The protocol code works on bytes and does no character classification or trimming, so the Unicode `is_digit` and `trim` changes do not affect it.
